@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>登入畫面</title>
+    <style>
+        body {
+            background-image: url(./img/maple.png);
+            background-repeat: no-repeat;
+            background-position: center center;
+            background-size: cover;
+            font-family: Arial, sans-serif;
+            display: flex;
+            height: 100vh;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .login-container {
+            background: rgb(255, 255, 255);
+            padding: 30px 40px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            width: 320px;
+        }
+
+        .login-container h2 {
+            text-align: center;
+            margin-bottom: 25px;
+            color: #333;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: bold;
+            color: #555;
+        }
+
+        input[type="text"],
+        input[type="password"] {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1.5px solid #ccc;
+            border-radius: 5px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus,
+        input[type="password"]:focus {
+            border-color: #007bff;
+            outline: none;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #007bff;
+            color: white;
+            font-size: 18px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        .error-message {
+            color: red;
+            margin-bottom: 15px;
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="login-container">
+        <h2>簡易自走棋</h2>
+        <div class="error-message" id="error-msg"></div>
+        <div class="input-group">
+            <label for="username">帳號</label>
+            <input type="text" id="username" placeholder="請輸入帳號" />
+        </div>
+        <div class="input-group">
+            <label for="password">密碼</label>
+            <input type="password" id="password" placeholder="請輸入密碼" />
+        </div>
+        <button id="login-btn">登入</button>
+    </div>
+
+    <script>
+        const loginBtn = document.getElementById('login-btn');
+        const errorMsg = document.getElementById('error-msg');
+
+        loginBtn.addEventListener('click', () => {
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value.trim();
+
+            if (!username || !password) {
+                errorMsg.textContent = '請輸入帳號與密碼';
+                errorMsg.style.display = 'block';
+                return;
+            }
+
+            // 這邊可以改成呼叫後端 API 來驗證帳密
+            // 目前模擬成功登入
+            if (username === 'user' && password === '1234') {
+                errorMsg.style.display = 'none';
+                alert('登入成功！');
+                window.location.href = 'project.html'
+                // 跳轉頁面或做其他動作
+            } else {
+                errorMsg.textContent = '帳號或密碼錯誤';
+                errorMsg.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+
+</html>

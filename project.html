@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <title>簡易自走棋</title>
+    <style>
+        body {
+            background-image: url(./img/maple.png);
+            background-repeat: no-repeat;
+            background-position: center center;
+            background-size: cover;
+
+            font-family: 'Segoe UI', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            color: #ecf0f1;
+        }
+
+        /* 英雄選擇區的排版 */
+        .bench {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 20px;
+            padding: 15px 20px;
+            background: rgba(20, 19, 19, 0.1);
+            /* 半透明背景 */
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            /* 白色淡邊框 */
+            border-radius: 12px;
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.4);
+            /* 陰影 */
+            backdrop-filter: blur(6px);
+            /* 背景模糊效果，現代瀏覽器支持 */
+        }
+
+        /* 英雄卡片的樣式 */
+        .card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 80px;
+            height: 100px;
+        }
+
+        .card img {
+            width: 50px;
+            height: 50px;
+            object-fit: contain;
+            display: block;
+            margin: 0 auto;
+        }
+
+        .card div {
+            margin-top: 5px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .card:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        /* 棋盤格式 */
+        .board {
+            position: relative;
+            display: grid;
+            grid-template-columns: repeat(10, 50px);
+            grid-template-rows: repeat(10, 50px);
+            gap: 5px;
+            background: #222;
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+        }
+
+        /* 格子格式 */
+        .cell {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            position: relative;
+            overflow: visible;
+        }
+
+        /* 棋子格式 */
+        .piece {
+            border-radius: 50%;
+            background-size: cover;
+            background-position: center;
+            width: 100%;
+            height: 100%;
+            position: relative;
+            z-index: 10;
+            box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.2);
+        }
+
+        /* 血條外框及位置 */
+        .health-bar {
+            position: absolute;
+            bottom: 2px;
+            left: 2px;
+            width: 90%;
+            height: 6px;
+            border: 1px solid #000;
+            background-color: #c0392b;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .health-bar-fill {
+            height: 100%;
+            background: linear-gradient(to right, #2ecc71, #27ae60);
+            transition: width 0.3s ease;
+            border-radius: 2px;
+        }
+
+        .health-inner {
+            height: 100%;
+            background: limegreen;
+        }
+
+        /* 按鈕的樣式 */
+        button {
+            background: #e67e22;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            margin: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+            transition: background 0.2s, transform 0.2s;
+        }
+
+        button:hover {
+            background: #d35400;
+            transform: scale(1.05);
+        }
+
+        /* 攻擊動畫 */
+        @keyframes attackAnimation {
+            0% {
+                transform: translate(0, 0);
+            }
+
+            50% {
+                transform: translate(var(--dx), var(--dy));
+            }
+
+            100% {
+                transform: translate(0, 0);
+            }
+        }
+
+        .piece.attacking {
+            animation: attackAnimation 0.3s ease;
+            z-index: 20;
+        }
+
+        /* 攻擊範圍格子會有紅色光暈效果 */
+        .cell.in-range {
+            box-shadow: 0 0 10px red inset;
+            background: rgba(255, 0, 0, 0.2);
+        }
+
+        .player-zone {
+            background: rgba(0, 128, 255, 0.1) !important;
+            /* 淺藍色 */
+        }
+
+        .enemy-zone {
+            background: rgba(255, 0, 0, 0.1) !important;
+            /* 淺紅色 */
+        }
+
+        /* 移動動畫 */
+        .piece.moving {
+            transition: transform 0.3s ease;
+            z-index: 20;
+            pointer-events: none;
+        }
+
+        /* 攻擊時被打的震動 */
+        .piece.hit {
+            animation: hitShake 0.3s ease;
+        }
+
+        @keyframes hitShake {
+            0% {
+                transform: translate(0, 0);
+            }
+
+            25% {
+                transform: translate(-2px, 0);
+            }
+
+            50% {
+                transform: translate(2px, 0);
+            }
+
+            75% {
+                transform: translate(-2px, 0);
+            }
+
+            100% {
+                transform: translate(0, 0);
+            }
+        }
+
+        /* 弓箭手箭矢 */
+        .projectile-wrapper {
+            position: absolute;
+            transition: transform 0.3s ease;
+            transform: translate(0, 0);
+            z-index: 30;
+        }
+
+        .projectile {
+            width: 20px;
+            height: 4px;
+            background: linear-gradient(to right, yellow, orange);
+            border-radius: 2px;
+            opacity: 0.9;
+            transform-origin: left center;
+            box-shadow: 0 0 8px yellow, 0 0 15px orange;
+        }
+
+        @keyframes projectileTrail {
+            0% {
+                opacity: 0.9;
+                transform: scale(1) translate(0, 0);
+                box-shadow: 0 0 8px yellow, 0 0 15px orange;
+            }
+
+            50% {
+                opacity: 0.6;
+                box-shadow: 0 0 12px yellow, 0 0 20px orange;
+            }
+
+            100% {
+                opacity: 0.3;
+                transform: scale(1.2) translate(0, 0);
+                box-shadow: 0 0 4px yellow, 0 0 8px orange;
+            }
+        }
+
+        /* 法師爆炸特效 */
+        .magic-explosion {
+            position: absolute;
+            width: 150px;
+            height: 150px;
+            margin-left: -50px;
+            margin-top: -50px;
+            background: radial-gradient(circle, rgba(228, 7, 209, 0.8), rgba(255, 0, 0, 0));
+            border-radius: 50%;
+            animation: explode 0.4s ease-out;
+            pointer-events: none;
+        }
+
+        @keyframes explode {
+            0% {
+                transform: scale(0.5);
+                opacity: 0.8;
+            }
+
+            100% {
+                transform: scale(2);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <h1 style="color: #000;">簡易自走棋</h1>
+
+    <!-- 棋子 -->
+    <div class="bench">
+        <div class="card" draggable="true" data-type="swordsman" data-hp="20" data-atk="1" data-range="1">
+            <img src="./img/swordsman.png" style="background-size: cover;">
+            <div>劍士</div>
+        </div>
+        <div class="card" draggable="true" data-type="archer" data-hp="6" data-atk="3" data-range="4">
+            <img src="./img/archer.png" alt="">
+            <div>弓箭手</div>
+        </div>
+        <div class="card" draggable="true" data-type="mage" data-hp="5" data-atk="2" data-range="3">
+            <img src="./img/mage.png" alt="">
+            <div>法師</div>
+        </div>
+    </div>
+
+    <div class="board" id="board"></div>
+
+    <button id="startBtn" onclick="startBattle()">開始戰鬥</button>
+    <button id="resetBtn" onclick="resetGame()" style="display:none;">重新開始</button>
+
+    <script>
+        const lockedCells = new Set();
+        const board = document.getElementById('board');
+        const startBtn = document.getElementById('startBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        let battleInterval = null;
+
+        // 建立棋盤 10x10 共 100 格
+        for (let i = 0; i < 100; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'cell';
+
+            const y = Math.floor(i / 10);
+            if (y < 5) {
+                cell.classList.add('player-zone');
+            } else {
+                cell.classList.add('enemy-zone');
+            }
+
+            cell.dataset.index = i;
+            cell.dataset.x = i % 10;
+            cell.dataset.y = y;
+            board.appendChild(cell);
+        }
+
+        // 卡片拖曳
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData("text/plain", JSON.stringify({
+                    type: card.dataset.type,
+                    hp: card.dataset.hp,
+                    atk: card.dataset.atk,
+                    range: card.dataset.range
+                }));
+            });
+        });
+
+        // 棋盤格接受角色放置
+        board.querySelectorAll('.cell').forEach(cell => {
+            cell.addEventListener('dragover', e => e.preventDefault());
+            cell.addEventListener('drop', e => {
+
+                e.preventDefault();
+                const data = e.dataTransfer.getData("text/plain");
+                const index = parseInt(cell.dataset.index);
+                // 檢查是否滿 5 只
+                const playerCount = getPlayerPieces().length;
+                if (playerCount >= 5) {
+                    console.log("已達上限，無法放更多英雄！");
+                    return;
+                }
+
+                if (!data || cell.querySelector('.piece') || index >= 50) return;
+
+                const info = JSON.parse(data);
+
+                const piece = document.createElement('div');
+                piece.className = 'piece';
+                piece.dataset.maxHp = info.hp;
+                piece.dataset.hp = info.hp;
+                piece.dataset.atk = info.atk;
+                piece.dataset.range = info.range;
+                piece.dataset.type = info.type;
+                piece.dataset.team = 'player';
+                piece.draggable = false;
+
+                piece.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    highlightRange(piece);
+                });
+
+                // 設定背景圖片
+                if (info.type === 'swordsman') {
+                    piece.style.backgroundImage = "url('img/swordsman.png')";
+                } else if (info.type === 'archer') {
+                    piece.style.backgroundImage = "url('img/archer.png')";
+                } else if (info.type === 'mage') {
+                    piece.style.backgroundImage = "url('img/mage.png')";
+                }
+
+                // 加入血條
+                createHealthBar(piece);
+
+                cell.appendChild(piece);
+            });
+        });
+
+        // 建立敵人
+        function spawnEnemies(count = 5) {
+            const placed = new Set();
+            while (placed.size < count) {
+                const index = Math.floor(Math.random() * 50) + 50; // 下半部
+                const cell = board.children[index];
+                if (!cell.querySelector('.piece')) {
+                    const enemy = document.createElement('div');
+                    enemy.className = 'piece enemy';
+                    enemy.dataset.team = 'enemy';
+                    enemy.dataset.maxHp = 25;
+                    enemy.dataset.hp = 25;
+                    enemy.dataset.atk = 2;
+                    enemy.dataset.range = 1;
+                    enemy.draggable = false;
+                    enemy.style.backgroundImage = "url('img/enemy-re.png')";
+                    enemy.style.backgroundSize = "cover";
+                    enemy.style.backgroundPosition = "center";
+                    createHealthBar(enemy);
+                    cell.appendChild(enemy);
+                    placed.add(index);
+                }
+            }
+        }
+
+        // 建立血條
+        function createHealthBar(piece) {
+            const bar = document.createElement('div');
+            bar.className = 'health-bar';
+            const inner = document.createElement('div');
+            inner.className = 'health-inner';
+            inner.style.width = '100%';
+            bar.appendChild(inner);
+            piece.appendChild(bar);
+        }
+
+        // 公用工具
+        function getCell(x, y) {
+            return board.querySelector(`.cell[data-x="${x}"][data-y="${y}"]`);
+        }
+
+        function getCoords(unit) {
+            const cell = unit.parentElement;
+            return {
+                x: parseInt(cell.dataset.x),
+                y: parseInt(cell.dataset.y)
+            };
+        }
+
+        function distance(a, b) {
+            const ca = getCoords(a);
+            const cb = getCoords(b);
+            return Math.abs(ca.x - cb.x) + Math.abs(ca.y - cb.y);
+        }
+
+        function getPlayerPieces() {
+            return [...document.querySelectorAll('.piece:not(.enemy)')];
+        }
+
+        function getEnemyPieces() {
+            return [...document.querySelectorAll('.piece.enemy')];
+        }
+
+        // 全局紀錄
+        const lastPositions = new Map();
+        const stuckCounters = new Map();
+
+        function moveToward(piece, target) {
+            return new Promise((resolve) => {
+                const from = getCoords(piece);
+                const to = getCoords(target);
+
+                const pieceId = piece.dataset.id || piece.dataset.type + '_' + Math.random();
+                piece.dataset.id = pieceId;
+
+                const visited = new Set();
+                const queue = [{ x: from.x, y: from.y, path: [] }];
+
+                while (queue.length > 0) {
+                    const current = queue.shift();
+                    const key = `${current.x},${current.y}`;
+                    if (visited.has(key)) continue;
+                    visited.add(key);
+
+                    if (current.x === to.x && current.y === to.y && current.path.length > 0) {
+                        const nextMove = current.path[0];
+
+                        const lastPos = lastPositions.get(pieceId);
+                        if (lastPos && nextMove.x === lastPos.x && nextMove.y === lastPos.y) {
+                            let stuck = stuckCounters.get(pieceId) || 0;
+                            stuck++;
+                            stuckCounters.set(pieceId, stuck);
+
+                            if (stuck >= 2) {
+                                stuckCounters.set(pieceId, 0);
+                                console.log(piece.dataset.type, "卡住，嘗試亂移動一格");
+
+                                // 嘗試亂移動
+                                const dirs = [
+                                    { x: from.x + 1, y: from.y },
+                                    { x: from.x - 1, y: from.y },
+                                    { x: from.x, y: from.y + 1 },
+                                    { x: from.x, y: from.y - 1 }
+                                ].filter(d => {
+                                    const cell = getCell(d.x, d.y);
+                                    const key = `${d.x},${d.y}`;
+                                    return cell && !cell.querySelector('.piece') && !lockedCells.has(key);
+                                });
+
+                                if (dirs.length > 0) {
+                                    const randomDir = dirs[Math.floor(Math.random() * dirs.length)];
+                                    const cell = getCell(randomDir.x, randomDir.y);
+                                    const key = `${randomDir.x},${randomDir.y}`;
+                                    lockedCells.add(key);
+
+                                    piece.classList.add('moving');
+                                    const cellRect = cell.getBoundingClientRect();
+                                    const pieceRect = piece.getBoundingClientRect();
+                                    const dx = cellRect.left - pieceRect.left;
+                                    const dy = cellRect.top - pieceRect.top;
+
+                                    piece.style.transition = 'transform 0.3s ease';
+                                    piece.style.transform = `translate(${dx}px, ${dy}px)`;
+
+                                    setTimeout(() => {
+                                        lockedCells.delete(key);
+                                        cell.appendChild(piece);
+                                        piece.style.transition = '';
+                                        piece.style.transform = '';
+                                        piece.classList.remove('moving');
+                                        lastPositions.set(pieceId, { x: from.x, y: from.y });
+                                        resolve();
+                                    }, 300);
+
+                                    return;
+                                }
+
+                                return resolve();
+                            }
+
+                            return resolve();
+                        } else {
+                            stuckCounters.set(pieceId, 0);
+                        }
+
+                        const currentDistance = Math.abs(from.x - to.x) + Math.abs(from.y - to.y);
+                        const nextDistance = Math.abs(nextMove.x - to.x) + Math.abs(nextMove.y - to.y);
+                        if (nextDistance >= currentDistance) return resolve();
+
+                        const cell = getCell(nextMove.x, nextMove.y);
+                        const lockKey = `${nextMove.x},${nextMove.y}`;
+
+                        if (cell && !cell.querySelector('.piece') && !lockedCells.has(lockKey)) {
+                            lockedCells.add(lockKey);
+
+                            piece.classList.add('moving');
+                            const cellRect = cell.getBoundingClientRect();
+                            const pieceRect = piece.getBoundingClientRect();
+                            const dx = cellRect.left - pieceRect.left;
+                            const dy = cellRect.top - pieceRect.top;
+
+                            piece.style.transition = 'transform 0.3s ease';
+                            piece.style.transform = `translate(${dx}px, ${dy}px)`;
+
+                            setTimeout(() => {
+                                lockedCells.delete(lockKey);
+                                cell.appendChild(piece);
+                                piece.style.transition = '';
+                                piece.style.transform = '';
+                                piece.classList.remove('moving');
+                                lastPositions.set(pieceId, { x: from.x, y: from.y });
+                                resolve();
+                            }, 300);
+                        } else {
+                            resolve();
+                        }
+                        return;
+                    }
+
+                    // ⭐️ 改良版方向選擇 → 優先朝向目標 ⭐️
+                    const dx = to.x - current.x;
+                    const dy = to.y - current.y;
+
+                    let directions = [];
+
+                    if (Math.abs(dx) > Math.abs(dy)) {
+                        // 橫向優先
+                        directions.push(
+                            { x: current.x + Math.sign(dx), y: current.y },
+                            { x: current.x, y: current.y + Math.sign(dy) },
+                            { x: current.x, y: current.y - Math.sign(dy) },
+                            { x: current.x - Math.sign(dx), y: current.y }
+                        );
+                    } else {
+                        // 縱向優先
+                        directions.push(
+                            { x: current.x, y: current.y + Math.sign(dy) },
+                            { x: current.x + Math.sign(dx), y: current.y },
+                            { x: current.x - Math.sign(dx), y: current.y },
+                            { x: current.x, y: current.y - Math.sign(dy) }
+                        );
+                    }
+
+                    for (let dir of directions) {
+                        const cell = getCell(dir.x, dir.y);
+                        const nextKey = `${dir.x},${dir.y}`;
+                        if (
+                            cell &&
+                            (!cell.querySelector('.piece') || (dir.x === to.x && dir.y === to.y)) &&
+                            !visited.has(nextKey) &&
+                            !lockedCells.has(nextKey)
+                        ) {
+                            queue.push({
+                                x: dir.x,
+                                y: dir.y,
+                                path: [...current.path, { x: dir.x, y: dir.y }]
+                            });
+                        }
+                    }
+                }
+
+                console.log(piece.dataset.type, "找不到路，原地等待");
+                stuckCounters.set(pieceId, 0);
+                resolve();
+            });
+        }
+
+        function updateHealthBar(piece) {
+            const bar = piece.querySelector('.health-inner');
+            const hp = parseInt(piece.dataset.hp);
+            const maxHp = parseInt(piece.dataset.maxHp || 10);
+            bar.style.width = Math.max(0, hp / maxHp * 100) + '%';
+        }
+
+        function attack(attacker, target) {
+            const atk = parseInt(attacker.dataset.atk);
+            let hp = parseInt(target.dataset.hp);
+            hp -= atk;
+            target.dataset.hp = hp;
+
+            const a = getCoords(attacker);
+            const b = getCoords(target);
+
+            // 近戰劍士：攻擊位移
+            if (attacker.dataset.type === 'swordsman') {
+                attacker.classList.add('attacking');
+                attacker.style.setProperty('--dx', (b.x - a.x) * 10 + 'px');
+                attacker.style.setProperty('--dy', (b.y - a.y) * 10 + 'px');
+                setTimeout(() => attacker.classList.remove('attacking'), 300);
+            }
+
+            // 弓箭手：飛箭
+            if (attacker.dataset.type === 'archer') {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'projectile-wrapper';
+
+                const proj = document.createElement('div');
+                proj.className = 'projectile';
+
+                // 算座標
+                const attackerRect = attacker.getBoundingClientRect();
+                const targetRect = target.getBoundingClientRect();
+                const boardRect = board.getBoundingClientRect();
+
+                const startX = attackerRect.left - boardRect.left + attackerRect.width / 2;
+                const startY = attackerRect.top - boardRect.top + attackerRect.height / 2;
+
+                const endX = targetRect.left - boardRect.left + targetRect.width / 2;
+                const endY = targetRect.top - boardRect.top + targetRect.height / 2;
+
+                const dx = endX - startX;
+                const dy = endY - startY;
+
+                const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+
+                // 設定初始位置
+                wrapper.style.left = `${startX}px`;
+                wrapper.style.top = `${startY}px`;
+                wrapper.style.transform = `translate(0px, 0px)`;
+
+                // 箭矢本體旋轉
+                proj.style.transform = `rotate(${angle}deg)`;
+
+                // 組合
+                wrapper.appendChild(proj);
+                board.appendChild(wrapper);
+
+                // 強制 reflow
+                wrapper.offsetWidth;
+
+                // 執行移動動畫
+                wrapper.style.transform = `translate(${dx}px, ${dy}px)`;
+
+                // 移除
+                setTimeout(() => wrapper.remove(), 300);
+
+            }
+
+            // 被打震動
+            target.classList.add('hit');
+            setTimeout(() => target.classList.remove('hit'), 300);
+
+            updateHealthBar(target);
+            if (hp <= 0) target.remove();
+        }
+
+        function attackArea(attacker) {
+            const atk = parseInt(attacker.dataset.atk);
+
+            // 算 3x3 範圍
+            const { x, y } = getCoords(attacker);
+
+            for (let dx = -1; dx <= 1; dx++) {
+                for (let dy = -1; dy <= 1; dy++) {
+                    const cell = getCell(x + dx, y + dy);
+                    if (!cell) continue;
+
+                    const target = cell.querySelector('.piece.enemy');
+                    if (target) {
+                        // 在敵人位置放爆炸動畫
+                        const explosion = document.createElement('div');
+                        explosion.className = 'magic-explosion';
+                        explosion.style.left = target.parentElement.offsetLeft + 'px';
+                        explosion.style.top = target.parentElement.offsetTop + 'px';
+                        board.appendChild(explosion);
+                        setTimeout(() => explosion.remove(), 400);
+
+                        // 傷害處理
+                        let hp = parseInt(target.dataset.hp);
+                        hp -= atk;
+                        target.dataset.hp = hp;
+
+                        target.classList.add('hit');
+                        setTimeout(() => target.classList.remove('hit'), 300);
+
+                        updateHealthBar(target);
+                        if (hp <= 0) target.remove();
+                    }
+                }
+            }
+        }
+
+        async function startBattle() {
+            spawnEnemies(5);
+
+            startBtn.style.display = 'none';
+            resetBtn.style.display = 'inline-block';
+
+            const players = getPlayerPieces();
+            const enemies = getEnemyPieces();
+
+            // 玩家 AI
+            players.forEach(player => startUnitAI(player));
+
+            // 敵人 AI
+            enemies.forEach(enemy => startUnitAI(enemy));
+
+            // 勝負判斷
+            const victoryCheck = setInterval(() => {
+                const playersLeft = getPlayerPieces();
+                const enemiesLeft = getEnemyPieces();
+
+                if (playersLeft.length === 0 || enemiesLeft.length === 0) {
+                    clearInterval(victoryCheck);
+                    alert(playersLeft.length === 0 ? "你輸了！" : "你獲勝！");
+                    return;
+                }
+            }, 300);
+        }
+
+        function startUnitAI(unit) {
+            const aiInterval = setInterval(async () => {
+                // 如果角色已經被殺死就停止
+                if (!document.body.contains(unit)) {
+                    clearInterval(aiInterval);
+                    return;
+                }
+
+                const isPlayer = unit.dataset.team === 'player';
+                const targets = isPlayer ? getEnemyPieces() : getPlayerPieces();
+                if (targets.length === 0) {
+                    clearInterval(aiInterval);
+                    return;
+                }
+
+                const range = parseInt(unit.dataset.range);
+                const inRange = targets.filter(t => distance(unit, t) <= range);
+
+                if (inRange.length) {
+                    // 攻擊
+                    if (unit.dataset.type === 'mage') {
+                        attackArea(unit);
+                    } else {
+                        attack(unit, inRange[0]);
+                    }
+                } else {
+                    // 移動
+                    const closest = targets.reduce((a, b) => distance(unit, a) < distance(unit, b) ? a : b);
+                    moveToward(unit, closest);
+                    // 不 await moveToward → 讓 AI 繼續跑
+                }
+
+            }, 500 + Math.random() * 300); // 每 500~800ms 行動一次，增加自然感
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function resetGame() {
+            clearInterval(battleInterval);
+            battleInterval = null;
+            board.querySelectorAll('.piece').forEach(p => p.remove());
+            startBtn.style.display = 'inline-block';
+            resetBtn.style.display = 'none';
+
+        }
+
+        function clearHighlights() {
+            board.querySelectorAll('.cell.in-range').forEach(cell => {
+                cell.classList.remove('in-range');
+            });
+        }
+
+        function highlightRange(piece) {
+            clearHighlights();
+            const range = parseInt(piece.dataset.range);
+            const center = getCoords(piece);
+
+            board.querySelectorAll('.cell').forEach(cell => {
+                const coords = {
+                    x: parseInt(cell.dataset.x),
+                    y: parseInt(cell.dataset.y)
+                };
+                const dist = Math.abs(coords.x - center.x) + Math.abs(coords.y - center.y);
+                if (dist <= range) {
+                    cell.classList.add('in-range');
+                }
+            });
+        }
+
+        document.body.addEventListener('click', () => {
+            clearHighlights();
+        });
+    </script>
+</body>
+
+</html>
